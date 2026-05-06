@@ -1,7 +1,7 @@
 {
   "name": "translated-markdown-preview",
   "displayName": "Translated Markdown Preview",
-  "description": "OpenRouter-powered translated preview for the active Markdown editor.",
+  "description": "OpenRouter-powered translated preview for the active Markdown or MDX editor.",
   "version": "0.0.1",
   "publisher": "local",
   "license": "MIT",
@@ -33,7 +33,8 @@
     "onCommand:translatedMarkdownPreview.setOpenRouterApiKey",
     "onCommand:translatedMarkdownPreview.clearOpenRouterApiKey",
     "onCommand:translatedMarkdownPreview.selectOpenRouterModel",
-    "onCommand:translatedMarkdownPreview.refreshOpenRouterModels"
+    "onCommand:translatedMarkdownPreview.refreshOpenRouterModels",
+    "onCommand:translatedMarkdownPreview.clearTranslationCache"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -73,6 +74,12 @@
         "title": "Translated Markdown Preview: Refresh OpenRouter Models",
         "category": "Translated Markdown Preview",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "translatedMarkdownPreview.clearTranslationCache",
+        "title": "Translated Markdown Preview: Clear Translation Cache",
+        "category": "Translated Markdown Preview",
+        "icon": "$(clear-all)"
       }
     ],
     "menus": {
@@ -101,6 +108,9 @@
         },
         {
           "command": "translatedMarkdownPreview.refreshOpenRouterModels"
+        },
+        {
+          "command": "translatedMarkdownPreview.clearTranslationCache"
         }
       ]
     },

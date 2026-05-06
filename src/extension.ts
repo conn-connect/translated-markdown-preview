@@ -3,6 +3,7 @@ import { TranslatePanel } from './translatePanel';
 import { getSettings } from './settings';
 import { clearOpenRouterApiKey, setOpenRouterApiKey } from './openRouterConfig';
 import { refreshOpenRouterModels, selectOpenRouterModel } from './openRouterModels';
+import { clearTranslationCache } from './translationCache';
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
@@ -14,11 +15,11 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('translatedMarkdownPreview.refreshPreview', () => {
       if (TranslatePanel.currentPanel) {
-        TranslatePanel.currentPanel.refresh();
+        TranslatePanel.currentPanel.refresh({ bypassCache: true });
         return;
       }
 
-      TranslatePanel.createOrShow(context);
+      TranslatePanel.createOrShow(context, { bypassCache: true });
     })
   );
 
@@ -54,6 +55,14 @@ export function activate(context: vscode.ExtensionContext): void {
       if (model) {
         TranslatePanel.currentPanel?.refresh();
       }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('translatedMarkdownPreview.clearTranslationCache', async () => {
+      await clearTranslationCache(context);
+      vscode.window.showInformationMessage('Translated Markdown Preview cache cleared.');
+      TranslatePanel.currentPanel?.refresh({ bypassCache: true });
     })
   );
 

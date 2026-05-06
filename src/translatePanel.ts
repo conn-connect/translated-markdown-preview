@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import { DocumentTranslator } from './documentTranslator';
 import { OpenRouterClient } from './openRouterClient';
 import { getSettings } from './settings';
+import { getCachedTranslation, setCachedTranslation, TranslationCacheEntry } from './translationCache';
 import { getOpenRouterApiKey, getSelectedOpenRouterModel, setOpenRouterApiKey } from './openRouterConfig';
 import { selectOpenRouterModel } from './openRouterModels';
 
@@ -17,14 +18,20 @@ export class TranslatePanel {
   private debounceTimer: ReturnType<typeof setTimeout> | undefined;
   private activeAbortController: AbortController | undefined;
   private requestId = 0;
+  private readonly initialRefreshOptions: { bypassCache?: boolean };
   private lastDocumentUri = '';
   private lastDocumentVersion = -1;
   private lastTranslation = '';
   private webviewReady = false;
 
-  private constructor(panel: vscode.WebviewPanel, context: vscode.ExtensionContext) {
+  private constructor(
+    panel: vscode.WebviewPanel,
+    context: vscode.ExtensionContext,
+    initialRefreshOptions: { bypassCache?: boolean }
+  ) {
     this.panel = panel;
     this.context = context;
+    this.initialRefreshOptions = initialRefreshOptions;
     this.panel.webview.html = this.renderAppHtml();
 
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -33,12 +40,12 @@ export class TranslatePanel {
     }, null, this.disposables);
   }
 
-  public static createOrShow(context: vscode.ExtensionContext): void {
+  public static createOrShow(context: vscode.ExtensionContext, options: { bypassCache?: boolean } = {}): void {
     const column = vscode.window.activeTextEditor ? vscode.ViewColumn.Beside : vscode.ViewColumn.One;
 
     if (TranslatePanel.currentPanel) {
       TranslatePanel.currentPanel.panel.reveal(column);
-      TranslatePanel.currentPanel.refresh();
+      TranslatePanel.currentPanel.refresh(options);
       return;
     }
 
@@ -55,10 +62,10 @@ export class TranslatePanel {
       }
     );
 
-    TranslatePanel.currentPanel = new TranslatePanel(panel, context);
+    TranslatePanel.currentPanel = new TranslatePanel(panel, context, options);
   }
 
-  public refresh(): void {
+  public refresh(options: { bypassCache?: boolean } = {}): void {
     const activeEditor = vscode.window.activeTextEditor;
 
     if (!activeEditor) {
@@ -69,7 +76,7 @@ export class TranslatePanel {
       return;
     }
 
-    void this.updateContent(activeEditor.document, true);
+    void this.updateContent(activeEditor.document, true, options);
   }
 
   public updateContentDebounced(document: vscode.TextDocument): void {
@@ -83,7 +90,11 @@ export class TranslatePanel {
     }, settings.debounceDelay);
   }
 
-  public async updateContent(document: vscode.TextDocument, force = false): Promise<void> {
+  public async updateContent(
+    document: vscode.TextDocument,
+    force = false,
+    options: { bypassCache?: boolean } = {}
+  ): Promise<void> {
     if (!this.webviewReady) {
       return;
     }
@@ -110,6 +121,51 @@ export class TranslatePanel {
       return;
     }
 
+    let model = getSelectedOpenRouterModel();
+    if (!model) {
+      const selected = await selectOpenRouterModel(this.context);
+      if (!selected) {
+        this.postMessage({
+          type: 'translationError',
+          message: 'OpenRouter model selection is required.'
+        });
+        return;
+      }
+
+      model = selected;
+    }
+
+    const settings = getSettings();
+    const sourceText = document.getText();
+    const cacheInput = {
+      uri: documentUri,
+      sourceText,
+      targetLanguage: settings.targetLanguage,
+      model,
+      maxCharacters: settings.maxCharacters
+    };
+
+    this.postMessage({
+      type: 'setDocument',
+      fileName,
+      languageId,
+      targetLanguage: settings.targetLanguage,
+      model
+    });
+
+    if (!options.bypassCache) {
+      const cached = await getCachedTranslation(this.context, cacheInput);
+
+      if (cached) {
+        this.abortActiveRequest();
+        this.lastDocumentUri = documentUri;
+        this.lastDocumentVersion = document.version;
+        this.lastTranslation = cached.translatedText;
+        this.postCachedTranslation(cached);
+        return;
+      }
+    }
+
     let apiKey = await getOpenRouterApiKey(this.context);
     if (!apiKey) {
       this.postMessage({
@@ -128,24 +184,8 @@ export class TranslatePanel {
       }
     }
 
-    let model = getSelectedOpenRouterModel();
-    if (!model) {
-      const selected = await selectOpenRouterModel(this.context);
-      if (!selected) {
-        this.postMessage({
-          type: 'translationError',
-          message: 'OpenRouter model selection is required.'
-        });
-        return;
-      }
-
-      model = selected;
-    }
-
     this.abortActiveRequest();
 
-    const settings = getSettings();
-    const sourceText = document.getText();
     const controller = new AbortController();
     const requestId = ++this.requestId;
 
@@ -153,14 +193,6 @@ export class TranslatePanel {
     this.lastDocumentUri = documentUri;
     this.lastDocumentVersion = document.version;
     this.lastTranslation = '';
-
-    this.postMessage({
-      type: 'setDocument',
-      fileName,
-      languageId,
-      targetLanguage: settings.targetLanguage,
-      model
-    });
 
     this.postMessage({
       type: 'translationStart',
@@ -188,6 +220,13 @@ export class TranslatePanel {
       }
 
       this.lastTranslation = result.translatedText;
+      await setCachedTranslation(this.context, cacheInput, {
+        translatedText: result.translatedText,
+        strategy: result.strategy,
+        truncated: result.truncated,
+        segmentCount: result.segmentCount
+      });
+
       this.postMessage({
         type: 'translationComplete',
         translatedText: result.translatedText,
@@ -236,13 +275,13 @@ export class TranslatePanel {
       case 'ready':
         this.webviewReady = true;
         this.flushQueuedMessages();
-        this.refresh();
+        this.refresh(this.initialRefreshOptions);
         return;
       case 'copyTranslation':
         await this.copyTranslation();
         return;
       case 'refresh':
-        this.refresh();
+        this.refresh({ bypassCache: true });
         return;
       case 'selectModel': {
         const model = await selectOpenRouterModel(this.context);
@@ -268,6 +307,17 @@ export class TranslatePanel {
 
     await vscode.env.clipboard.writeText(this.lastTranslation);
     this.postMessage({ type: 'copied' });
+  }
+
+  private postCachedTranslation(entry: TranslationCacheEntry): void {
+    this.postMessage({
+      type: 'translationComplete',
+      translatedText: entry.translatedText,
+      strategy: `${entry.strategy} · cached`,
+      truncated: entry.truncated,
+      segmentCount: entry.segmentCount,
+      renderMode: 'markdown'
+    });
   }
 
   private postMessage(message: unknown): void {

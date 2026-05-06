@@ -23,6 +23,7 @@ Open this folder in VS Code and run **Run Extension** from the debug panel.
 - `Translated Markdown Preview: Clear OpenRouter API Key`
 - `Translated Markdown Preview: Select OpenRouter Model`
 - `Translated Markdown Preview: Refresh OpenRouter Models`
+- `Translated Markdown Preview: Clear Translation Cache`
 
 ## Settings
 
@@ -33,3 +34,5 @@ Open this folder in VS Code and run **Run Extension** from the debug panel.
 - `translatedMarkdownPreview.maxCharacters`
 
 The OpenRouter API key is stored in VS Code Secret Storage, not in settings.
+
+Translations are cached by document content, target language, model, and preview length. Refresh Preview bypasses the cache, and Clear Translation Cache removes persisted cached translations.
