@@ -1,0 +1,165 @@
+{
+  "name": "translated-markdown-preview",
+  "displayName": "Translated Markdown Preview",
+  "description": "OpenRouter-powered translated preview for the active Markdown editor.",
+  "version": "0.0.1",
+  "publisher": "local",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/conn-connect/translated-markdown-preview.git"
+  },
+  "homepage": "https://github.com/conn-connect/translated-markdown-preview#readme",
+  "bugs": {
+    "url": "https://github.com/conn-connect/translated-markdown-preview/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "mdx",
+    "markdown",
+    "translate",
+    "translation",
+    "preview",
+    "panel"
+  ],
+  "activationEvents": [
+    "onCommand:translatedMarkdownPreview.openPreview",
+    "onCommand:translatedMarkdownPreview.refreshPreview",
+    "onCommand:translatedMarkdownPreview.setOpenRouterApiKey",
+    "onCommand:translatedMarkdownPreview.clearOpenRouterApiKey",
+    "onCommand:translatedMarkdownPreview.selectOpenRouterModel",
+    "onCommand:translatedMarkdownPreview.refreshOpenRouterModels"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "translatedMarkdownPreview.openPreview",
+        "title": "Translated Markdown Preview: Open Preview",
+        "category": "Translated Markdown Preview",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "translatedMarkdownPreview.refreshPreview",
+        "title": "Translated Markdown Preview: Refresh Preview",
+        "category": "Translated Markdown Preview",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "translatedMarkdownPreview.setOpenRouterApiKey",
+        "title": "Translated Markdown Preview: Set OpenRouter API Key",
+        "category": "Translated Markdown Preview",
+        "icon": "$(key)"
+      },
+      {
+        "command": "translatedMarkdownPreview.clearOpenRouterApiKey",
+        "title": "Translated Markdown Preview: Clear OpenRouter API Key",
+        "category": "Translated Markdown Preview",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "translatedMarkdownPreview.selectOpenRouterModel",
+        "title": "Translated Markdown Preview: Select OpenRouter Model",
+        "category": "Translated Markdown Preview",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "translatedMarkdownPreview.refreshOpenRouterModels",
+        "title": "Translated Markdown Preview: Refresh OpenRouter Models",
+        "category": "Translated Markdown Preview",
+        "icon": "$(refresh)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "translatedMarkdownPreview.openPreview",
+          "when": "editorTextFocus && (editorLangId == markdown || editorLangId == mdx || resourceExtname == .mdx)",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "translatedMarkdownPreview.openPreview"
+        },
+        {
+          "command": "translatedMarkdownPreview.refreshPreview"
+        },
+        {
+          "command": "translatedMarkdownPreview.setOpenRouterApiKey"
+        },
+        {
+          "command": "translatedMarkdownPreview.clearOpenRouterApiKey"
+        },
+        {
+          "command": "translatedMarkdownPreview.selectOpenRouterModel"
+        },
+        {
+          "command": "translatedMarkdownPreview.refreshOpenRouterModels"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Translated Markdown Preview",
+      "properties": {
+        "translatedMarkdownPreview.targetLanguage": {
+          "type": "string",
+          "default": "ko",
+          "description": "Target language code, such as ko, en, ja, es, zh-CN."
+        },
+        "translatedMarkdownPreview.openRouterModel": {
+          "type": "string",
+          "default": "",
+          "description": "OpenRouter model id used for translation. Use the Select OpenRouter Model command to choose one."
+        },
+        "translatedMarkdownPreview.updateMode": {
+          "type": "string",
+          "enum": [
+            "onSave",
+            "onType"
+          ],
+          "default": "onSave",
+          "description": "When the translation preview should update."
+        },
+        "translatedMarkdownPreview.debounceDelay": {
+          "type": "number",
+          "default": 700,
+          "minimum": 100,
+          "description": "Debounce delay in milliseconds for onType mode."
+        },
+        "translatedMarkdownPreview.maxCharacters": {
+          "type": "number",
+          "default": 12000,
+          "minimum": 1000,
+          "description": "Maximum characters to translate from a Markdown or MDX document."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run package:prod",
+    "compile": "npm run check-types && node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "check-types": "tsc --noEmit",
+    "package:prod": "npm run check-types && node esbuild.js --production",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.20.2",
+    "typescript": "^5.4.5"
+  },
+  "dependencies": {
+    "dompurify": "^3.4.2",
+    "lucide": "^1.14.0",
+    "marked": "^18.0.3",
+    "mermaid": "^11.14.0"
+  }
+}
